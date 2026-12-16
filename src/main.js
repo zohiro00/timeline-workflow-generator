@@ -854,6 +854,7 @@ function mountEngine() {
     refreshEditorSearch(false);
     if (settings.autoRender) scheduleRender();
   });
+  source.addEventListener("scroll", syncGutterScroll);
   source.addEventListener("keydown", handleEditorKeydown);
   formatSource.addEventListener("click", formatEditorSource);
   editorSearchToggle.addEventListener("click", toggleEditorSearch);
@@ -1477,6 +1478,11 @@ function mountEngine() {
   function updateGutter() {
     const lines = source.value.split(/\r?\n/).length;
     gutter.innerHTML = Array.from({ length: lines }, (_, index) => `<div>${index + 1}</div>`).join("");
+    syncGutterScroll();
+  }
+
+  function syncGutterScroll() {
+    gutter.scrollTop = source.scrollTop;
   }
 
   function setExportEnabled(enabled) {

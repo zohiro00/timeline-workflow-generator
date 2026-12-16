@@ -58,6 +58,43 @@ test.after(async () => {
   devServer?.kill("SIGTERM");
 });
 
+test("editor line numbers follow vertical scrolling and line count changes", async () => {
+  const page = await openEnginePage({ width: 1280, height: 820 });
+  try {
+    const source = page.locator("#source");
+    const gutter = page.locator("#gutter");
+    const lines = Array.from({ length: 200 }, (_, index) => `line ${index + 1}`);
+    await source.fill(lines.join("\n"));
+    assert.equal(await gutter.locator("div").count(), lines.length);
+
+    const scrollTo = async (top) => {
+      await source.evaluate((element, value) => { element.scrollTop = value; }, top);
+      await page.waitForFunction(() => {
+        const source = document.querySelector("#source");
+        const gutter = document.querySelector("#gutter");
+        return Math.abs(source.scrollTop - gutter.scrollTop) <= 1;
+      });
+    };
+
+    await scrollTo(400);
+    assert.ok(await source.evaluate((element) => element.scrollTop > 0));
+    await scrollTo(0);
+    await scrollTo(600);
+    await source.evaluate((element) => {
+      element.value += "\nextra line";
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    assert.equal(await gutter.locator("div").count(), lines.length + 1);
+    assert.ok(await source.evaluate((element) => element.scrollTop > 0));
+    await page.waitForFunction(() =>
+      Math.abs(document.querySelector("#source").scrollTop - document.querySelector("#gutter").scrollTop) <= 1
+    );
+    await scrollTo(0);
+  } finally {
+    await page.close();
+  }
+});
+
 test("top page output example communicates the generated output result", async () => {
   const page = await openTopPage({ width: 1280, height: 820 });
 
