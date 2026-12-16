@@ -95,6 +95,29 @@ test("editor line numbers follow vertical scrolling and line count changes", asy
   }
 });
 
+test("editor line numbers stay aligned at the bottom with horizontal overflow", async () => {
+  const scrollbarBrowser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  try {
+    const page = await openEnginePage({ width: 1280, height: 820 }, "ja", scrollbarBrowser);
+    const source = page.locator("#source");
+    for (const width of [300, 5]) {
+      await source.fill(Array(200).fill("x".repeat(width)).join("\n"));
+      const left = await source.evaluate((element) => {
+        element.scrollTo(element.scrollWidth, element.scrollHeight);
+        return element.scrollLeft;
+      });
+      assert.equal(left > 0, width === 300);
+      await page.waitForFunction(() => {
+        const source = document.querySelector("#source");
+        const gutter = document.querySelector("#gutter");
+        return source.scrollTop > 0 && Math.abs(source.scrollTop - gutter.scrollTop) <= 1;
+      }, null, { timeout: 2000 });
+    }
+  } finally {
+    await scrollbarBrowser.close();
+  }
+});
+
 test("top page output example communicates the generated output result", async () => {
   const page = await openTopPage({ width: 1280, height: 820 });
 
@@ -1179,8 +1202,8 @@ test("language menu fits and remains tappable on mobile screens", async () => {
   await page.close();
 });
 
-async function openEnginePage(viewport, locale = "ja") {
-  const page = await browser.newPage({ viewport });
+async function openEnginePage(viewport, locale = "ja", engineBrowser = browser) {
+  const page = await engineBrowser.newPage({ viewport });
   await page.addInitScript((selectedLocale) => localStorage.setItem("timeline-workflow.locale", selectedLocale), locale);
   await page.goto(`${baseUrl}/engine`, { waitUntil: "domcontentloaded" });
   await page.locator("#preview svg").waitFor({ state: "visible" });
